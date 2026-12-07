@@ -1,0 +1,103 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root,
+[data-theme='classic'] {
+  --paper: 246 239 224;
+  --paper2: 237 226 202;
+  --card: 252 248 238;
+  --ink: 43 33 24;
+  --muted: 120 104 84;
+  --line: 217 201 163;
+  --leaf: 31 77 58;
+  --leafink: 246 239 224;
+  --maroon: 122 31 43;
+  --gold: 184 134 11;
+  --rule: transparent;
+  color-scheme: light;
+}
+
+[data-theme='notebook'] {
+  --paper: 247 248 243;
+  --paper2: 232 236 226;
+  --card: 255 255 252;
+  --ink: 30 41 59;
+  --muted: 100 110 125;
+  --line: 190 205 220;
+  --leaf: 30 64 120;
+  --leafink: 255 255 255;
+  --maroon: 190 40 50;
+  --gold: 200 140 20;
+  --rule: rgb(160 190 225 / 0.35);
+  color-scheme: light;
+}
+
+[data-theme='night'] {
+  --paper: 28 26 22;
+  --paper2: 40 36 30;
+  --card: 48 44 37;
+  --ink: 240 232 214;
+  --muted: 170 158 138;
+  --line: 80 72 60;
+  --leaf: 92 160 125;
+  --leafink: 20 18 15;
+  --maroon: 214 96 108;
+  --gold: 226 182 80;
+  --rule: transparent;
+  color-scheme: dark;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  @apply bg-paper font-body text-ink antialiased;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+  /* Subtle paper grain + optional notebook rules */
+  background-image:
+    repeating-linear-gradient(to bottom, transparent 0 31px, var(--rule) 31px 32px),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.4 0 0 0 0 0.3 0 0 0 0 0.15 0 0 0 0.07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+.paper-tex {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.1' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.4 0 0 0 0 0.3 0 0 0 0 0.15 0 0 0 0.09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+.backface-hidden {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.preserve-3d {
+  transform-style: preserve-3d;
+}
+
+.safe-top {
+  padding-top: max(env(safe-area-inset-top), 0.75rem);
+}
+.safe-bottom {
+  padding-bottom: max(env(safe-area-inset-bottom), 1rem);
+}
+
+input[type='number']::-webkit-inner-spin-button,
+input[type='number']::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+input[type='number'] {
+  -moz-appearance: textfield;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

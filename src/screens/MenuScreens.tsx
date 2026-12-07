@@ -15,6 +15,7 @@ import { useEffect, useState } from 'react';
 import { FoldedFace } from '../components/Chit';
 import { RoleArt } from '../components/RoleArt';
 import { Btn, Panel, Screen } from '../components/ui';
+import { roomCodeFromLocation } from '../online/joinLink';
 import { isOnlineConfigured } from '../online/supabase';
 import { sfx } from '../lib/sound';
 import { useT } from '../lib/useT';
@@ -23,16 +24,19 @@ import { useStore } from '../store/store';
 export function Splash() {
   const go = useStore((s) => s.go);
   const { t } = useT();
+  // A scanned join link (…?room=ABC123) goes straight to the online join screen.
+  const next = () => go(roomCodeFromLocation() && isOnlineConfigured() ? 'online' : 'menu');
   useEffect(() => {
-    const id = setTimeout(() => go('menu'), 2200);
+    const id = setTimeout(next, 2200);
     return () => clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [go]);
   return (
     <button
       className="flex h-full w-full flex-col items-center justify-center gap-6 p-6"
       onClick={() => {
         sfx.unfold();
-        go('menu');
+        next();
       }}
     >
       <div className="relative h-44 w-72">

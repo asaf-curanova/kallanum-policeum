@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { ChevronLeft, Minus, Plus } from 'lucide-react';
-import type { ButtonHTMLAttributes, ReactNode } from 'react';
+import { forwardRef, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import { sfx } from '../lib/sound';
 import { useT } from '../lib/useT';
 
@@ -256,14 +256,15 @@ export function Stepper({
   );
 }
 
-export function TextInput(props: React.InputHTMLAttributes<HTMLInputElement>) {
+export const TextInput = forwardRef<HTMLInputElement, React.InputHTMLAttributes<HTMLInputElement>>(function TextInput(props, ref) {
   return (
     <input
+      ref={ref}
       {...props}
       className={`h-12 w-full rounded-xl border border-line bg-paper px-4 font-display text-lg outline-none placeholder:text-muted/60 focus:border-leaf ${props.className ?? ''}`}
     />
   );
-}
+});
 
 export function Toast({ message }: { message: string | null }) {
   return (

@@ -12,6 +12,8 @@ import {
   LogIn,
   LogOut,
   Plus,
+  QrCode,
+  ScanLine,
   RotateCcw,
   Share2,
   ServerOff,
@@ -20,6 +22,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { CharacterEditor } from '../components/CharacterEditor';
+import { QrScanner } from '../components/QrScanner';
 import { Confetti } from '../components/Confetti';
 import { OutcomeBanner, PoliceAnnounce, RevealGrid, SuspectPicker, SuspenseOverlay } from '../components/RoundViews';
 import { ScoreTable, WinnerBanner } from '../components/ScoreTable';
@@ -31,6 +34,8 @@ import type { MsgKey } from '../lib/i18n';
 import { sfx } from '../lib/sound';
 import { useT } from '../lib/useT';
 import { useStore } from '../store/store';
+import QRCode from 'qrcode';
+import { joinUrl, parseRoomCode, roomCodeFromLocation } from './joinLink';
 import { api, isOnlineConfigured, RpcError, type RoleRow } from './supabase';
 import { useRoom, type RoomSnapshot } from './useRoom';
 
@@ -63,7 +68,7 @@ function useErr() {
 }
 
 export function OnlineFlow() {
-  const [roomId, setRoomId] = useState<string | null>(() => localStorage.getItem(ROOM_KEY));
+  const [roomId, setRoomId] = useState<string | null>(() => (roomCodeFromLocation() ? null : localStorage.getItem(ROOM_KEY)));
   const enter = (id: string | null) => {
     if (id) localStorage.setItem(ROOM_KEY, id);
     else localStorage.removeItem(ROOM_KEY);
@@ -99,19 +104,21 @@ function Entry({ onEnter }: { onEnter: (id: string) => void }) {
   const updateSettings = useStore((s) => s.updateSettings);
   const setupConfig = useStore((s) => s.setup.config);
   const [name, setName] = useState(savedName);
-  const [code, setCode] = useState(() => new URLSearchParams(location.search).get('room')?.toUpperCase().slice(0, 6) ?? '');
+  const [code, setCode] = useState(() => roomCodeFromLocation() ?? '');
   const [busy, setBusy] = useState<'create' | 'join' | null>(null);
+  const [scanning, setScanning] = useState(false);
+  const nameInput = useRef<HTMLInputElement>(null);
   const err = useErr();
   const nameOk = name.trim().length > 0;
 
-  const run = async (kind: 'create' | 'join') => {
+  const run = async (kind: 'create' | 'join', joinCode = code) => {
     setBusy(kind);
     updateSettings({ onlineName: name.trim() });
     try {
       const res =
         kind === 'create'
           ? await api.createRoom(name.trim(), { ...setupConfig, characters: fitCharacters(setupConfig.characters, MIN_PLAYERS) })
-          : await api.joinRoom(code.trim().toUpperCase(), name.trim());
+          : await api.joinRoom(joinCode.trim().toUpperCase(), name.trim());
       sfx.paper();
       if (location.search) history.replaceState(null, '', location.pathname);
       onEnter(res.room_id);
@@ -127,7 +134,7 @@ function Entry({ onEnter }: { onEnter: (id: string) => void }) {
       <Panel>
         <label className="block font-display text-lg font-bold">
           {t('yourName')}
-          <TextInput className="mt-1" value={name} maxLength={20} onChange={(e) => setName(e.target.value)} placeholder={t('yourName')} autoComplete="nickname" />
+          <TextInput ref={nameInput} className="mt-1" value={name} maxLength={20} onChange={(e) => setName(e.target.value)} placeholder={t('yourName')} autoComplete="nickname" />
         </label>
       </Panel>
       <Panel className="mt-4">
@@ -145,11 +152,30 @@ function Entry({ onEnter }: { onEnter: (id: string) => void }) {
         <Btn className="mt-3 w-full" disabled={!nameOk || code.length !== 6 || !!busy} onClick={() => run('join')}>
           {busy === 'join' ? <Loader2 className="animate-spin" /> : <LogIn />} {t('join')}
         </Btn>
+        <Btn variant="outline" size="md" className="mt-2 w-full" disabled={!!busy} onClick={() => setScanning(true)}>
+          <ScanLine size={18} /> {t('scanQr')}
+        </Btn>
       </Panel>
       <div className="my-4 text-center text-muted">— or —</div>
       <Btn variant="outline" className="w-full" disabled={!nameOk || !!busy} onClick={() => run('create')}>
         {busy === 'create' ? <Loader2 className="animate-spin" /> : <Plus />} {t('createRoom')}
       </Btn>
+      {scanning && (
+        <QrScanner
+          accept={parseRoomCode}
+          onClose={() => setScanning(false)}
+          onResult={(c) => {
+            setScanning(false);
+            setCode(c);
+            // With a name already entered, scanning joins straight away.
+            if (nameOk) void run('join', c);
+            else {
+              err.setMsg(t('yourName'));
+              nameInput.current?.focus();
+            }
+          }}
+        />
+      )}
       <Toast message={err.msg} />
     </Screen>
   );
@@ -359,13 +385,11 @@ function Lobby({ snap, online, isHost, act }: { snap: RoomSnapshot; online: Set<
   const valid = validateConfig(config, n).length === 0;
 
   const share = async () => {
-    // Inside the Android app the page lives at https://localhost, so a link would be useless: share the code only.
-    const isNativeApp = 'Capacitor' in window;
-    const url = isNativeApp ? undefined : `${location.origin}${location.pathname}?room=${room.code}`;
+    const url = joinUrl(room.code);
     const text = t('shareText', { code: room.code });
     try {
       if (navigator.share) {
-        await navigator.share(url ? { title: t('appName'), text, url } : { title: t('appName'), text });
+        await navigator.share({ title: t('appName'), text, url });
         return;
       }
     } catch {
@@ -385,6 +409,7 @@ function Lobby({ snap, online, isHost, act }: { snap: RoomSnapshot; online: Set<
       <Panel className="text-center">
         <p className="text-sm text-muted">{t('roomCode')}</p>
         <p className="font-mono text-5xl font-bold tracking-[0.25em] text-leaf">{room.code}</p>
+        <JoinQr code={room.code} />
         <Btn variant="outline" size="md" className="mt-3 w-full" onClick={share}>
           {copied ? <Check size={18} /> : "share" in navigator ? <Share2 size={18} /> : <Copy size={18} />} {copied ? t('copied') : t('shareCode')}
         </Btn>
@@ -657,3 +682,33 @@ function OnlineResult({ snap, isHost, act }: { snap: RoomSnapshot; isHost: boole
   );
 }
 
+
+/** QR code of the room's join link, for friends nearby to scan. */
+function JoinQr({ code }: { code: string }) {
+  const { t } = useT();
+  const [src, setSrc] = useState<string | null>(null);
+  useEffect(() => {
+    let alive = true;
+    QRCode.toDataURL(joinUrl(code), { errorCorrectionLevel: 'M', margin: 1, width: 480, color: { dark: '#1f2a24', light: '#ffffff' } })
+      .then((url) => alive && setSrc(url))
+      .catch(() => alive && setSrc(null));
+    return () => {
+      alive = false;
+    };
+  }, [code]);
+  return (
+    <div className="mt-3 flex flex-col items-center">
+      {/* Always dark-on-white so phone cameras can read it in every theme. */}
+      <div className="rounded-2xl bg-white p-2 shadow-paper">
+        {src ? (
+          <img src={src} alt={`QR code for room ${code}`} width={200} height={200} className="h-[200px] w-[200px]" />
+        ) : (
+          <div className="flex h-[200px] w-[200px] items-center justify-center text-muted">
+            <QrCode size={48} />
+          </div>
+        )}
+      </div>
+      <p className="mt-2 text-sm text-muted">{t('scanToJoin')}</p>
+    </div>
+  );
+}

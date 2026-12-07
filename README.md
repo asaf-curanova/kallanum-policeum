@@ -3,6 +3,7 @@
 A mobile-first PWA version of the classic Indian paper-chit game (King, Minister, Police, Soldier, Citizen, Thief).
 
 **▶ Play now: https://kallanum-policeum.pages.dev** — on iPhone open it in Safari and tap Share → *Add to Home Screen*.
+
 **Android app:** download the APK from the [latest release](https://github.com/asaf-curanova/kallanum-policeum/releases/latest).
 
 - **One phone (pass and play):** works fully offline, no backend needed.

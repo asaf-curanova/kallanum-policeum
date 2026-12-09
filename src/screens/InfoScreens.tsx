@@ -67,7 +67,7 @@ export function SettingsScreen() {
           <Trash2 size={18} /> {t('clearData')}
         </Btn>
         <p className="text-center text-xs text-muted">
-          {t('version')} 1.3.0
+          {t('version')} 1.3.1
         </p>
       </div>
       <Confirm

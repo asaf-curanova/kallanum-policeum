@@ -44,8 +44,9 @@ export function SecretReveal({
     if (revealed || !character) return;
     setRevealed(true);
     sfx.unfold();
-    sfx.role(character.kind, character.icon);
-    vibrate(character.kind === 'thief' ? [30, 60, 30] : 40, vibration);
+    // The same sound and buzz for every character: anything role-specific would give the secret away.
+    sfx.reveal();
+    vibrate(40, vibration);
     onRevealed?.();
   };
 

@@ -7,6 +7,20 @@ import { sfx } from '../lib/sound';
 import { useT } from '../lib/useT';
 import { useStore } from '../store/store';
 
+function StepChip({ n }: { n: number }) {
+  const { t } = useT();
+  return (
+    <div className="mb-3 flex items-center gap-2">
+      <span className="rounded-full border-2 border-edge bg-leaf px-3 py-0.5 font-display text-sm font-bold text-leafink">{t('stepOf', { n, total: 2 })}</span>
+      <span className="flex flex-1 gap-1">
+        {[1, 2].map((i) => (
+          <span key={i} className={`h-2 flex-1 rounded-full border border-edge ${i <= n ? 'bg-leaf' : 'bg-card'}`} />
+        ))}
+      </span>
+    </div>
+  );
+}
+
 export function PlayerSetup() {
   const { t, it } = useT();
   const go = useStore((s) => s.go);
@@ -29,6 +43,7 @@ export function PlayerSetup() {
         </Btn>
       }
     >
+      <StepChip n={1} />
       <p className="mb-3 text-muted">{t('playersHint', { min: MIN_PLAYERS, max: MAX_PLAYERS })}</p>
       <ul className="space-y-2">
         <AnimatePresence initial={false}>
@@ -41,7 +56,7 @@ export function PlayerSetup() {
               exit={{ opacity: 0, x: 20 }}
               className="flex items-center gap-2"
             >
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-paper2 font-display font-bold text-muted">{i + 1}</span>
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 border-edge bg-gold font-display font-bold text-goldink">{i + 1}</span>
               <TextInput
                 value={n}
                 maxLength={20}
@@ -54,7 +69,7 @@ export function PlayerSetup() {
                 label={t('remove')}
                 disabled={names.length <= MIN_PLAYERS}
                 onClick={() => {
-                  sfx.paper();
+                  sfx.remove();
                   setNames(names.filter((_, j) => j !== i));
                 }}
                 className="text-maroon"
@@ -71,7 +86,7 @@ export function PlayerSetup() {
         className="mt-4 w-full"
         disabled={names.length >= MAX_PLAYERS}
         onClick={() => {
-          sfx.paper();
+          sfx.add();
           setNames([...names, '']);
         }}
       >
@@ -116,6 +131,7 @@ export function CharacterSetup() {
         </Btn>
       }
     >
+      <StepChip n={2} />
       <CharacterEditor config={config} players={names.length} onChange={setConfig} />
     </Screen>
   );

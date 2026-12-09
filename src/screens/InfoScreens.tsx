@@ -33,9 +33,9 @@ export function SettingsScreen() {
             value={settings.theme}
             onChange={(theme) => update({ theme })}
             options={[
+              { value: 'carnival', label: t('themeCarnival') },
+              { value: 'midnight', label: t('themeMidnight') },
               { value: 'classic', label: t('themeClassic') },
-              { value: 'notebook', label: t('themeNotebook') },
-              { value: 'night', label: t('themeNight') },
             ]}
           />
         </Panel>
@@ -67,7 +67,7 @@ export function SettingsScreen() {
           <Trash2 size={18} /> {t('clearData')}
         </Btn>
         <p className="text-center text-xs text-muted">
-          {t('version')} 1.0.0
+          {t('version')} 1.3.0
         </p>
       </div>
       <Confirm
@@ -141,7 +141,7 @@ export function StatsScreen() {
                     [t('timesThief'), s.thief],
                     [t('escapes'), `${s.escapes}/${s.thief}`],
                   ].map(([k, v]) => (
-                    <div key={k as string} className="rounded-xl bg-paper2/60 py-2">
+                    <div key={k as string} className="rounded-xl border-2 border-edge bg-paper2/60 py-2">
                       <div className="font-display text-xl font-extrabold">{v}</div>
                       <div className="text-xs text-muted">{k}</div>
                     </div>

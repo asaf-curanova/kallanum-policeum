@@ -32,7 +32,7 @@ export type Screen =
   | 'rules'
   | 'online';
 
-export type Theme = 'classic' | 'notebook' | 'night';
+export type Theme = 'carnival' | 'midnight' | 'classic';
 
 export interface Settings {
   lang: Lang;
@@ -42,6 +42,8 @@ export interface Settings {
   /** 0 = off */
   privacySeconds: number;
   onlineName: string;
+  /** The first-run "how it works" card has been dismissed. */
+  seenIntro: boolean;
 }
 
 export type Phase = 'reveal' | 'investigate' | 'result' | 'scoreboard' | 'finished';
@@ -166,7 +168,7 @@ export const useStore = create<State>()(
   persist(
     (set, get) => ({
       screen: 'splash',
-      settings: { lang: 'en', theme: 'classic', sound: true, vibration: true, privacySeconds: 0, onlineName: '' },
+      settings: { lang: 'en', theme: 'carnival', sound: true, vibration: true, privacySeconds: 0, onlineName: '', seenIntro: false },
       setup: { names: defaultNames(DEFAULT_PLAYERS), config: defaultConfig(DEFAULT_PLAYERS) },
       game: null,
       history: [],
@@ -301,7 +303,16 @@ export const useStore = create<State>()(
     }),
     {
       name: 'kallanum-policeum-v1',
-      version: 1,
+      version: 2,
+      // v2 replaced the themes: everyone moves to the new default look once.
+      migrate: (persisted, from) => {
+        const p = persisted as { settings?: Omit<Partial<Settings>, 'theme'> & { theme?: string } };
+        if (from < 2 && p?.settings) {
+          p.settings.theme = p.settings.theme === 'night' ? 'midnight' : 'carnival';
+          p.settings.seenIntro = false;
+        }
+        return p as never;
+      },
       partialize: (s) => ({ settings: s.settings, setup: s.setup, game: s.game, history: s.history, stats: s.stats }),
       onRehydrateStorage: () => (s) => {
         if (s) setSoundEnabled(s.settings.sound);

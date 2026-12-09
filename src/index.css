@@ -2,7 +2,56 @@
 @tailwind components;
 @tailwind utilities;
 
+/*
+ * Themes. "carnival" is the default: bold flat colours, thick ink outlines and hard
+ * drop shadows, after Indian matchbox-label art. "midnight" is its dark sibling and
+ * "classic" keeps the original soft paper look.
+ */
 :root,
+[data-theme='carnival'] {
+  --paper: 255 222 112;
+  --paper2: 252 198 84;
+  --card: 255 250 236;
+  --ink: 34 24 66;
+  --muted: 96 80 70;
+  --line: 205 165 80;
+  --edge: 34 24 66;
+  --leaf: 40 62 196;
+  --leafink: 255 250 236;
+  --maroon: 220 52 42;
+  --gold: 238 128 12;
+  --goldink: 34 24 66;
+  --maroonink: 255 250 236;
+  --ray: 255 255 255;
+  --ray-a: 0.28;
+  --bw: 2.5px;
+  --sh-paper: 3px 4px 0 rgb(var(--edge));
+  --sh-lift: 5px 7px 0 rgb(var(--edge));
+  color-scheme: light;
+}
+
+[data-theme='midnight'] {
+  --paper: 17 19 52;
+  --paper2: 30 33 84;
+  --card: 37 41 102;
+  --ink: 242 243 255;
+  --muted: 168 173 220;
+  --line: 72 80 156;
+  --edge: 126 138 240;
+  --leaf: 92 216 255;
+  --leafink: 12 16 48;
+  --maroon: 255 98 122;
+  --gold: 255 198 64;
+  --goldink: 12 16 48;
+  --maroonink: 12 16 48;
+  --ray: 92 216 255;
+  --ray-a: 0.05;
+  --bw: 2px;
+  --sh-paper: 3px 4px 0 rgb(var(--edge) / 0.55);
+  --sh-lift: 5px 7px 0 rgb(var(--edge) / 0.55);
+  color-scheme: dark;
+}
+
 [data-theme='classic'] {
   --paper: 246 239 224;
   --paper2: 237 226 202;
@@ -10,42 +59,19 @@
   --ink: 43 33 24;
   --muted: 120 104 84;
   --line: 217 201 163;
+  --edge: 200 182 140;
   --leaf: 31 77 58;
   --leafink: 246 239 224;
   --maroon: 122 31 43;
   --gold: 184 134 11;
-  --rule: transparent;
+  --goldink: 252 248 238;
+  --maroonink: 252 248 238;
+  --ray: 0 0 0;
+  --ray-a: 0;
+  --bw: 1.5px;
+  --sh-paper: 0 1px 0 rgb(0 0 0 / 0.04), 0 6px 16px -6px rgb(60 40 10 / 0.25);
+  --sh-lift: 0 2px 0 rgb(0 0 0 / 0.05), 0 18px 36px -12px rgb(60 40 10 / 0.35);
   color-scheme: light;
-}
-
-[data-theme='notebook'] {
-  --paper: 247 248 243;
-  --paper2: 232 236 226;
-  --card: 255 255 252;
-  --ink: 30 41 59;
-  --muted: 100 110 125;
-  --line: 190 205 220;
-  --leaf: 30 64 120;
-  --leafink: 255 255 255;
-  --maroon: 190 40 50;
-  --gold: 200 140 20;
-  --rule: rgb(160 190 225 / 0.35);
-  color-scheme: light;
-}
-
-[data-theme='night'] {
-  --paper: 28 26 22;
-  --paper2: 40 36 30;
-  --card: 48 44 37;
-  --ink: 240 232 214;
-  --muted: 170 158 138;
-  --line: 80 72 60;
-  --leaf: 92 160 125;
-  --leafink: 20 18 15;
-  --maroon: 214 96 108;
-  --gold: 226 182 80;
-  --rule: transparent;
-  color-scheme: dark;
 }
 
 html,
@@ -58,15 +84,49 @@ body {
   @apply bg-paper font-body text-ink antialiased;
   -webkit-tap-highlight-color: transparent;
   overscroll-behavior: none;
-  /* Subtle paper grain + optional notebook rules */
-  background-image:
-    repeating-linear-gradient(to bottom, transparent 0 31px, var(--rule) 31px 32px),
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.4 0 0 0 0 0.3 0 0 0 0 0.15 0 0 0 0.07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  overflow: hidden;
+}
+
+/* Sunburst rays behind everything (static: a rotating layer this large is too heavy for phones). */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: repeating-conic-gradient(from 0deg at 50% 36%, rgb(var(--ray) / var(--ray-a)) 0 7.5deg, transparent 7.5deg 15deg);
+  -webkit-mask-image: radial-gradient(circle at 50% 36%, #000 0, transparent 85%);
+  mask-image: radial-gradient(circle at 50% 36%, #000 0, transparent 85%);
 }
 
 .paper-tex {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.1' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.4 0 0 0 0 0.3 0 0 0 0 0.15 0 0 0 0.09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.1' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.4 0 0 0 0 0.3 0 0 0 0 0.15 0 0 0 0.6 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.14'/%3E%3C/svg%3E");
 }
+[data-theme='midnight'] .paper-tex {
+  background-image: none;
+}
+
+/* Patterned back of a chit: diagonal stripes in the theme's two loud colours. */
+.chit-back {
+  background:
+    radial-gradient(circle at 50% 42%, rgb(var(--card)) 0 30%, transparent 30.5%),
+    repeating-linear-gradient(45deg, rgb(var(--maroon)) 0 10px, rgb(var(--gold)) 10px 20px);
+}
+.sunburst {
+  background: repeating-conic-gradient(rgb(255 255 255 / 0.22) 0 15deg, transparent 15deg 30deg);
+}
+
+/* Police light bar */
+@keyframes copL {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0.18; }
+}
+@keyframes copR {
+  0%, 49% { opacity: 0.18; }
+  50%, 100% { opacity: 1; }
+}
+.cop-l { animation: copL 0.7s steps(1) infinite; }
+.cop-r { animation: copR 0.7s steps(1) infinite; }
 
 .backface-hidden {
   backface-visibility: hidden;

@@ -24,10 +24,10 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { CharacterEditor } from '../components/CharacterEditor';
 import { QrScanner } from '../components/QrScanner';
 import { Confetti } from '../components/Confetti';
-import { OutcomeBanner, PoliceAnnounce, RevealGrid, SuspectPicker, SuspenseOverlay } from '../components/RoundViews';
+import { OutcomeBanner, PoliceAnnounce, RevealGrid, SoundBoard, SuspectPicker, SuspenseOverlay } from '../components/RoundViews';
 import { ScoreTable, WinnerBanner } from '../components/ScoreTable';
 import { SecretReveal } from '../components/SecretReveal';
-import { Btn, Confirm, IconBtn, Panel, Screen, TextInput, Toast } from '../components/ui';
+import { Btn, Confirm, GameSteps, HelpButton, IconBtn, Panel, Screen, TextInput, Toast } from '../components/ui';
 import { fitCharacters, MAX_PLAYERS, MIN_PLAYERS, rankPlayers, validateConfig } from '../game/engine';
 import type { DealtCharacter, GameConfig, Player } from '../game/types';
 import type { MsgKey } from '../lib/i18n';
@@ -240,6 +240,14 @@ function Room({ snap, online, onExit, refetch }: { snap: RoomSnapshot; online: S
     prevStatus.current = room.status;
   }, [room.status]);
 
+  // A chime when someone joins or leaves.
+  const prevCount = useRef(players.length);
+  useEffect(() => {
+    if (players.length > prevCount.current) sfx.join();
+    else if (players.length < prevCount.current) sfx.leave();
+    prevCount.current = players.length;
+  }, [players.length]);
+
   const act = async (fn: () => Promise<unknown>) => {
     try {
       await fn();
@@ -276,20 +284,26 @@ function Room({ snap, online, onExit, refetch }: { snap: RoomSnapshot; online: S
       title={
         <span className="flex items-center gap-2">
           {room.status === 'lobby' ? t('lobby') : `${t('roundShort')} ${room.round}`}
-          <span className="rounded-lg bg-paper2 px-2 py-0.5 font-mono text-base tracking-widest text-muted">{room.code}</span>
+          <span className="rounded-lg border-2 border-edge bg-card px-2 py-0.5 font-mono text-base tracking-widest text-ink">{room.code}</span>
         </span>
       }
       onBack={() => go('menu')}
       right={
-        <IconBtn label={t('leaveRoom')} onClick={() => setConfirmLeave(true)} className="text-maroon">
-          <LogOut size={22} />
-        </IconBtn>
+        <>
+          <HelpButton />
+          <IconBtn label={t('leaveRoom')} onClick={() => setConfirmLeave(true)} className="text-maroon">
+            <LogOut size={22} />
+          </IconBtn>
+        </>
       }
     >
       <p className="mb-2 text-sm text-muted">
         {me.name}
         {isHost ? ` · ${t('host')}` : ''}
       </p>
+      {room.status !== 'lobby' && room.status !== 'finished' && (
+        <GameSteps current={room.status === 'revealing' ? 0 : room.status === 'investigating' ? 1 : 3} />
+      )}
       {body}
       <SuspenseOverlay show={suspense} />
       <Confirm open={confirmLeave} danger title={t('leaveRoom')} body={t('leaveConfirm')} onCancel={() => setConfirmLeave(false)} onConfirm={leave} />
@@ -317,7 +331,7 @@ function PlayerList({
   const { room, players, userId } = snap;
   const canKick = isHost && act && ['lobby', 'result', 'finished'].includes(room.status);
   return (
-    <ul className="divide-y divide-line/60 overflow-hidden rounded-2xl border border-line bg-card shadow-paper">
+    <ul className="divide-y divide-line/60 overflow-hidden rounded-2xl border-pop border-edge bg-card shadow-paper">
       <AnimatePresence initial={false}>
         {players.map((p) => {
           const isOnline = online.has(p.user_id) || p.user_id === userId;
@@ -555,6 +569,7 @@ function OnlineInvestigation({ snap, isHost, act }: { snap: RoomSnapshot; isHost
           )}
         </div>
       )}
+      <SoundBoard />
       {isHost && (
         <Btn variant="ghost" size="md" className="mt-4 w-full text-maroon" onClick={() => setConfirmCancel(true)}>
           <Ban size={18} /> {t('cancelRound')}
@@ -630,7 +645,7 @@ function OnlineResult({ snap, isHost, act }: { snap: RoomSnapshot; isHost: boole
         <p className="mb-2 text-sm text-muted">
           {room.config.roundsLimit > 0 ? t('roundsOf', { n: room.round, total: room.config.roundsLimit }) : t('roundsPlayed', { n: room.round })}
         </p>
-        <ScoreTable players={plist} totals={totals} lastRound={last?.scores ?? undefined} highlightId={players.find((p) => p.user_id === snap.userId)?.id} />
+        <ScoreTable players={plist} totals={totals} lastRound={last?.scores ?? undefined} highlightId={players.find((p) => p.user_id === snap.userId)?.id} quiet={finished} />
       </div>
 
       {isHost ? (

@@ -43,7 +43,13 @@ async function click(page, pattern, scope = 'button') {
     scope,
   );
 }
-const waitText = (page, re) => page.waitForFunction((s) => new RegExp(s).test(document.body.innerText), { timeout: 10000 }, re.source);
+const waitText = (page, re) => page.waitForFunction((s) => new RegExp(s, 'i').test(document.body.innerText), { timeout: 10000 }, re.source);
+/** Leave the splash and dismiss the first-run welcome card. */
+async function enterMenu(page) {
+  await page.mouse.click(195, 422);
+  await click(page, /Got it/);
+  await sleep(500);
+}
 const shot = async (page, name) => {
   const buf = await page.screenshot();
   await sharp(buf).resize(540).jpeg({ quality: 82, mozjpeg: true }).toFile(`${OUT}/${name}.jpg`);
@@ -63,7 +69,7 @@ async function setInput(page, selector, value) {
 
 /* ---------- One-phone game ---------- */
 const { page } = await newPhone();
-await page.mouse.click(195, 422); // splash
+await enterMenu(page);
 await waitText(page, /Player statistics/);
 await sleep(600);
 await shot(page, '01-menu');
@@ -79,6 +85,16 @@ await sleep(500);
 await shot(page, '02-characters');
 
 await click(page, /Start game/);
+// Tap the pile three times to shuffle and deal.
+await page.waitForSelector('[data-shuffle]');
+await sleep(500);
+await page.click('[data-shuffle]');
+await sleep(150);
+await shot(page, '10-shuffle');
+for (let i = 0; i < 2; i++) {
+  await sleep(450);
+  await page.click('[data-shuffle]');
+}
 await waitText(page, /Pass the phone to/);
 await sleep(900);
 await shot(page, '03-pass-phone');
@@ -110,7 +126,7 @@ await click(page, /Accuse /);
 await sleep(500);
 await click(page, /Accuse /, '[role=dialog] button');
 await waitText(page, /Thief caught|Thief escaped/);
-await sleep(3500);
+await sleep(4300);
 await shot(page, '06-result');
 
 await click(page, /Scoreboard/);
@@ -135,7 +151,7 @@ const envFile = existsSync('.env.local') ? readFileSync('.env.local', 'utf8') : 
 const env = Object.fromEntries(envFile.split(/\r?\n/).filter((l) => /^[A-Z_]+=/.test(l)).map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1).trim()]));
 if (env.VITE_SUPABASE_URL && env.VITE_SUPABASE_ANON_KEY) {
   const { page: host } = await newPhone();
-  await host.mouse.click(195, 422);
+  await enterMenu(host);
   await click(host, /^\s*Play$/);
   await click(host, /Multiple phones/);
   await host.waitForSelector('input[autocomplete="nickname"]');

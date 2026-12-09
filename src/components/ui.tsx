@@ -1,17 +1,21 @@
 import { AnimatePresence, motion } from 'framer-motion';
-import { ChevronLeft, Minus, Plus } from 'lucide-react';
-import { forwardRef, type ButtonHTMLAttributes, type ReactNode } from 'react';
+import { Check, ChevronLeft, HelpCircle, Minus, Plus, Volume2, VolumeX } from 'lucide-react';
+import { forwardRef, useEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import { sfx } from '../lib/sound';
 import { useT } from '../lib/useT';
+import { useStore } from '../store/store';
 
 type Variant = 'primary' | 'danger' | 'outline' | 'ghost' | 'gold';
 
+/** Thick outline + hard shadow; the button sinks into its shadow when pressed. */
+const POP = 'border-pop border-edge shadow-paper active:translate-x-[2px] active:translate-y-[3px] active:shadow-none';
+
 const variants: Record<Variant, string> = {
-  primary: 'bg-leaf text-leafink shadow-paper active:brightness-95',
-  danger: 'bg-maroon text-paper shadow-paper active:brightness-95',
-  gold: 'bg-gold text-paper shadow-paper active:brightness-95',
-  outline: 'border-2 border-leaf/70 text-leaf bg-card/60 active:bg-leaf/10',
-  ghost: 'text-ink/80 active:bg-ink/5',
+  primary: `bg-leaf text-leafink ${POP}`,
+  danger: `bg-maroon text-maroonink ${POP}`,
+  gold: `bg-gold text-goldink ${POP}`,
+  outline: `bg-card text-leaf ${POP}`,
+  ghost: 'text-ink/80 active:bg-ink/10',
 };
 
 export function Btn({
@@ -31,7 +35,7 @@ export function Btn({
         if (!silent) sfx.tap();
         onClick?.(e);
       }}
-      className={`inline-flex select-none items-center justify-center gap-2 rounded-2xl font-display font-semibold tracking-wide transition active:scale-[0.98] disabled:pointer-events-none disabled:opacity-40 ${sz} ${variants[variant]} ${className}`}
+      className={`inline-flex select-none items-center justify-center gap-2 rounded-2xl font-display font-bold tracking-wide transition-[transform,box-shadow,filter] duration-100 disabled:pointer-events-none disabled:opacity-40 ${sz} ${variants[variant]} ${className}`}
     >
       {children}
     </button>
@@ -83,13 +87,13 @@ export function Screen({
         </header>
       )}
       <main className={`flex-1 overflow-y-auto px-4 pb-4 ${className}`}>{children}</main>
-      {footer && <footer className="safe-bottom border-t border-line/60 bg-paper/90 px-4 pt-3 backdrop-blur">{footer}</footer>}
+      {footer && <footer className="safe-bottom border-t-pop border-edge bg-paper2 px-4 pt-3">{footer}</footer>}
     </div>
   );
 }
 
 export function Panel({ children, className = '' }: { children: ReactNode; className?: string }) {
-  return <section className={`paper-tex rounded-2xl border border-line/70 bg-card p-4 shadow-paper ${className}`}>{children}</section>;
+  return <section className={`paper-tex rounded-2xl border-pop border-edge bg-card p-4 shadow-paper ${className}`}>{children}</section>;
 }
 
 export function Modal({ open, onClose, children }: { open: boolean; onClose: () => void; children: ReactNode }) {
@@ -97,7 +101,7 @@ export function Modal({ open, onClose, children }: { open: boolean; onClose: () 
     <AnimatePresence>
       {open && (
         <motion.div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-4 sm:items-center"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/55 p-4 sm:items-center"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
@@ -106,7 +110,7 @@ export function Modal({ open, onClose, children }: { open: boolean; onClose: () 
           <motion.div
             role="dialog"
             aria-modal="true"
-            className="paper-tex w-full max-w-sm rounded-3xl border border-line bg-card p-5 shadow-lift"
+            className="paper-tex max-h-[85vh] w-full max-w-sm overflow-y-auto rounded-3xl border-pop border-edge bg-card p-5 shadow-lift"
             initial={{ y: 40, scale: 0.96 }}
             animate={{ y: 0, scale: 1 }}
             exit={{ y: 40, scale: 0.96 }}
@@ -160,12 +164,17 @@ export function Toggle({ checked, onChange, label }: { checked: boolean; onChang
       role="switch"
       aria-checked={checked}
       aria-label={label}
-      onClick={() => onChange(!checked)}
-      className={`relative h-8 w-14 shrink-0 rounded-full transition ${checked ? 'bg-leaf' : 'bg-line'}`}
+      onClick={() => {
+        if (checked) sfx.toggleOff();
+        onChange(!checked);
+        // Played after the change so switching sound back on is audible.
+        if (!checked) setTimeout(() => sfx.toggleOn(), 0);
+      }}
+      className={`relative h-8 w-14 shrink-0 rounded-full border-pop border-edge transition ${checked ? 'bg-leaf' : 'bg-line'}`}
     >
       <motion.span
         layout
-        className="absolute top-1 h-6 w-6 rounded-full bg-card shadow"
+        className="absolute top-[3px] h-5 w-5 rounded-full border-2 border-edge bg-card"
         style={{ left: checked ? 28 : 4 }}
       />
     </button>
@@ -182,16 +191,16 @@ export function Segmented<T extends string | number>({
   onChange: (v: T) => void;
 }) {
   return (
-    <div className="flex rounded-xl border border-line bg-paper2/60 p-1">
+    <div className="flex rounded-xl border-pop border-edge bg-paper2/60 p-1">
       {options.map((o) => (
         <button
           key={String(o.value)}
           onClick={() => {
-            sfx.tap();
+            sfx.select();
             onChange(o.value);
           }}
           className={`min-h-[40px] flex-1 rounded-lg px-2 font-display text-sm font-semibold transition ${
-            o.value === value ? 'bg-card text-leaf shadow-paper' : 'text-muted'
+            o.value === value ? 'bg-leaf text-leafink' : 'text-muted'
           }`}
         >
           {o.label}
@@ -223,7 +232,7 @@ export function NumberInput({
         onChange(Number.isFinite(n) ? n : 0);
       }}
       onFocus={(e) => e.target.select()}
-      className={`h-11 w-24 rounded-xl border border-line bg-paper px-3 text-right font-display text-lg font-semibold outline-none focus:border-leaf ${className}`}
+      className={`h-11 w-24 rounded-xl border-pop border-edge bg-card px-3 text-right font-display text-lg font-semibold outline-none focus:border-leaf ${className}`}
     />
   );
 }
@@ -261,7 +270,7 @@ export const TextInput = forwardRef<HTMLInputElement, React.InputHTMLAttributes<
     <input
       ref={ref}
       {...props}
-      className={`h-12 w-full rounded-xl border border-line bg-paper px-4 font-display text-lg outline-none placeholder:text-muted/60 focus:border-leaf ${props.className ?? ''}`}
+      className={`h-12 w-full rounded-xl border-pop border-edge bg-card px-4 font-display text-lg outline-none placeholder:text-muted/60 focus:border-leaf focus:ring-2 focus:ring-leaf/40 ${props.className ?? ''}`}
     />
   );
 });
@@ -274,11 +283,127 @@ export function Toast({ message }: { message: string | null }) {
           initial={{ y: 30, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}
           exit={{ y: 30, opacity: 0 }}
-          className="fixed inset-x-4 bottom-24 z-50 mx-auto max-w-sm rounded-2xl bg-ink px-4 py-3 text-center text-paper shadow-lift"
+          className="fixed inset-x-4 bottom-24 z-50 mx-auto max-w-sm rounded-2xl border-pop border-edge bg-ink px-4 py-3 text-center font-display font-semibold text-paper shadow-paper"
         >
           {message}
         </motion.div>
       )}
     </AnimatePresence>
   );
+}
+
+/** Where the players are in a round: Chits → Find thief → Result → Scores. */
+export function GameSteps({ current }: { current: 0 | 1 | 2 | 3 }) {
+  const { t } = useT();
+  const steps = [t('stepChits'), t('stepFind'), t('stepResult'), t('stepScores')];
+  return (
+    <ol className="mb-4 flex items-center gap-1" aria-label={t('stepOf', { n: current + 1, total: steps.length })}>
+      {steps.map((label, i) => (
+        <li
+          key={label}
+          aria-current={i === current ? 'step' : undefined}
+          className={`flex min-w-0 flex-1 items-center justify-center gap-1 rounded-full border-2 px-1.5 py-1 font-display text-xs font-bold transition ${
+            i === current ? 'border-edge bg-leaf text-leafink' : i < current ? 'border-transparent bg-leaf/15 text-leaf' : 'border-transparent bg-ink/5 text-muted'
+          }`}
+        >
+          {i < current ? <Check size={12} strokeWidth={3} className="shrink-0" /> : <span className="shrink-0 opacity-70">{i + 1}</span>}
+          <span className="truncate">{label}</span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+const RULE_KEYS = ['rules1', 'rules2', 'rules3', 'rules4', 'rules5', 'rules6'] as const;
+
+export function RulesList() {
+  const { t } = useT();
+  return (
+    <ol className="space-y-2">
+      {RULE_KEYS.map((k, i) => (
+        <li key={k} className="flex gap-3">
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 border-edge bg-gold font-display text-sm font-bold text-goldink">{i + 1}</span>
+          <p className="leading-snug">{t(k)}</p>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/** "?" button that opens the rules without leaving the game. */
+export function HelpButton() {
+  const { t } = useT();
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <IconBtn
+        label={t('help')}
+        onClick={() => {
+          sfx.open();
+          setOpen(true);
+        }}
+      >
+        <HelpCircle size={22} />
+      </IconBtn>
+      <Modal open={open} onClose={() => setOpen(false)}>
+        <h2 className="mb-3 font-display text-2xl font-extrabold text-leaf">{t('rulesTitle')}</h2>
+        <RulesList />
+        <Btn className="mt-4 w-full" size="md" onClick={() => setOpen(false)}>
+          {t('gotIt')}
+        </Btn>
+      </Modal>
+    </>
+  );
+}
+
+/** One-tap mute. */
+export function SoundToggle() {
+  const { t } = useT();
+  const sound = useStore((s) => s.settings.sound);
+  const update = useStore((s) => s.updateSettings);
+  return (
+    <IconBtn
+      label={sound ? t('soundOn') : t('soundOff')}
+      aria-pressed={sound}
+      onClick={() => {
+        update({ sound: !sound });
+        if (!sound) setTimeout(() => sfx.toggleOn(), 0);
+      }}
+    >
+      {sound ? <Volume2 size={22} /> : <VolumeX size={22} className="text-maroon" />}
+    </IconBtn>
+  );
+}
+
+/** Number that counts up (or down) to its value. */
+export function CountUp({ value, from, duration = 800, delay = 0 }: { value: number; from?: number; duration?: number; delay?: number }) {
+  const start = useRef(from ?? value);
+  const [shown, setShown] = useState(start.current);
+  useEffect(() => {
+    const a = start.current;
+    if (a === value) {
+      setShown(value);
+      return;
+    }
+    let raf = 0;
+    let t0 = 0;
+    const step = (now: number) => {
+      if (!t0) t0 = now + delay;
+      const k = Math.min(1, Math.max(0, (now - t0) / duration));
+      setShown(Math.round(a + (value - a) * (1 - (1 - k) ** 3)));
+      if (k < 1) raf = requestAnimationFrame(step);
+      else start.current = value;
+    };
+    raf = requestAnimationFrame(step);
+    // Hidden tabs do not run animation frames; never leave a stale number behind.
+    const safety = setTimeout(() => {
+      start.current = value;
+      setShown(value);
+    }, duration + delay + 400);
+    return () => {
+      cancelAnimationFrame(raf);
+      clearTimeout(safety);
+    };
+  }, [value, duration, delay]);
+  return <>{shown}</>;
 }

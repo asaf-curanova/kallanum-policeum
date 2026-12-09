@@ -6,6 +6,8 @@ import { sfx, vibrate } from '../lib/sound';
 import { useT } from '../lib/useT';
 import { useStore } from '../store/store';
 import { Chit, FoldedFace } from './Chit';
+import { Burst } from './Confetti';
+import { roleColor } from './RoleArt';
 import { Btn } from './ui';
 
 /**
@@ -42,8 +44,8 @@ export function SecretReveal({
     if (revealed || !character) return;
     setRevealed(true);
     sfx.unfold();
-    setTimeout(() => sfx.reveal(), 250);
-    vibrate(40, vibration);
+    sfx.role(character.kind, character.icon);
+    vibrate(character.kind === 'thief' ? [30, 60, 30] : 40, vibration);
     onRevealed?.();
   };
 
@@ -55,7 +57,9 @@ export function SecretReveal({
     return () => clearInterval(id);
   }, [revealed, privacySeconds]);
   useEffect(() => {
-    if (revealed && privacySeconds > 0 && left <= 0) hide();
+    if (!revealed || privacySeconds <= 0) return;
+    if (left <= 0) hide();
+    else if (left <= 3 && left < privacySeconds) sfx.tick(left === 1);
   }, [left, revealed, privacySeconds, hide]);
 
   // Hide immediately if the app is backgrounded / screen switched.
@@ -80,23 +84,32 @@ export function SecretReveal({
 
   return (
     <div className="flex flex-col items-center">
-      <p className="font-display text-lg text-muted">{t('yourChit', { name: playerName })}</p>
-      <Chit
-        className="mt-3 h-[min(52vh,400px)] w-[min(78vw,300px)] cursor-pointer"
-        revealed={revealed}
-        character={revealed ? character : null}
-        onClick={reveal}
-        front={
-          <FoldedFace
-            label={playerName}
-            sub={
-              <span className="inline-flex items-center gap-1 font-semibold text-leaf">
-                <Hand size={16} /> {t('tapToReveal')}
-              </span>
-            }
-          />
-        }
-      />
+      <p className="font-display text-lg font-semibold text-muted">{t('yourChit', { name: playerName })}</p>
+      <motion.div
+        className="relative mt-3"
+        // The face-down chit rocks gently to invite a tap.
+        animate={revealed ? { rotate: 0, y: 0 } : { rotate: [-2.5, 2.5, -2.5], y: [0, -6, 0] }}
+        transition={revealed ? { duration: 0.2 } : { repeat: Infinity, duration: 2.2, ease: 'easeInOut' }}
+        whileTap={revealed ? undefined : { scale: 0.96 }}
+      >
+        <Chit
+          className="h-[min(50vh,400px)] w-[min(76vw,300px)] cursor-pointer"
+          revealed={revealed}
+          character={revealed ? character : null}
+          onClick={reveal}
+          front={
+            <FoldedFace
+              label={playerName}
+              sub={
+                <span className="inline-flex items-center gap-1 font-semibold text-leaf">
+                  <Hand size={16} /> {t('tapToReveal')}
+                </span>
+              }
+            />
+          }
+        />
+        {revealed && character && <Burst color={roleColor(character.kind, character.icon)} />}
+      </motion.div>
       <div className="mt-5 min-h-[120px] w-full text-center">
         <AnimatePresence mode="wait">
           {revealed && character ? (

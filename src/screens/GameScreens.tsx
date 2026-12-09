@@ -3,11 +3,11 @@ import { ChevronRight, Flag, Home, ListOrdered, RotateCcw, Search, Smartphone, T
 import { useEffect, useRef, useState } from 'react';
 import { FoldedFace } from '../components/Chit';
 import { Confetti } from '../components/Confetti';
-import { OutcomeBanner, PoliceAnnounce, RevealGrid, SuspectPicker, SuspenseOverlay } from '../components/RoundViews';
+import { OutcomeBanner, PoliceAnnounce, RevealGrid, SoundBoard, SuspectPicker, SuspenseOverlay } from '../components/RoundViews';
 import { ScoreTable, WinnerBanner } from '../components/ScoreTable';
 import { SecretReveal } from '../components/SecretReveal';
-import { Btn, Confirm, IconBtn, Panel, Screen } from '../components/ui';
-import { sfx } from '../lib/sound';
+import { Btn, Confirm, GameSteps, HelpButton, IconBtn, Panel, Screen } from '../components/ui';
+import { sfx, vibrate } from '../lib/sound';
 import { useT } from '../lib/useT';
 import { limitReached, useStore } from '../store/store';
 
@@ -20,47 +20,96 @@ function useGameOrMenu() {
   return game;
 }
 
-/* ---------------- Shuffle animation ---------------- */
+/* ---------------- Shuffle: tap the pile to mix the chits ---------------- */
+
+const TAPS = 3;
+type Pose = { x: number; y: number; r: number };
+const rnd = (n: number) => (Math.random() - 0.5) * 2 * n;
+const pile = (n: number): Pose[] => Array.from({ length: n }, () => ({ x: rnd(14), y: rnd(10), r: rnd(14) }));
+const scatter = (n: number): Pose[] => Array.from({ length: n }, () => ({ x: rnd(100), y: rnd(80), r: rnd(70) }));
+const fan = (n: number): Pose[] =>
+  Array.from({ length: n }, (_, i) => {
+    const k = i - (n - 1) / 2;
+    return { x: k * (210 / n), y: Math.abs(k) * 7, r: k * (50 / n) };
+  });
 
 export function Shuffle() {
   const { t } = useT();
   const game = useGameOrMenu();
   const go = useStore((s) => s.go);
+  const vibration = useStore((s) => s.settings.vibration);
+  const n = game?.players.length ?? 0;
+  const [poses, setPoses] = useState<Pose[]>(() => pile(n));
+  const [taps, setTaps] = useState(0);
+  const [dealing, setDealing] = useState(false);
+  const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   useEffect(() => {
     sfx.paper();
-    const a = setTimeout(() => sfx.paper(), 700);
-    const b = setTimeout(() => go('reveal'), 1900);
-    return () => {
-      clearTimeout(a);
-      clearTimeout(b);
-    };
-  }, [go]);
+    const pending = timers.current;
+    return () => pending.forEach(clearTimeout);
+  }, []);
+  const later = (fn: () => void, ms: number) => timers.current.push(setTimeout(fn, ms));
+
+  const deal = () => {
+    if (dealing) return;
+    setDealing(true);
+    setPoses(fan(n));
+    for (let i = 0; i < Math.min(n, 6); i++) later(() => sfx.deal(), i * 90);
+    later(() => go('reveal'), 1150);
+  };
+  const shake = () => {
+    if (dealing) return;
+    sfx.shuffle();
+    vibrate(25, vibration);
+    setPoses(scatter(n));
+    const next = taps + 1;
+    setTaps(next);
+    later(() => (next >= TAPS ? deal() : setPoses(pile(n))), 330);
+  };
+
   if (!game) return null;
-  const n = game.players.length;
   return (
     <div className="flex h-full flex-col items-center justify-center p-6">
-      <div className="relative h-56 w-64">
-        {Array.from({ length: n }, (_, i) => (
+      <p className="rounded-full border-pop border-edge bg-card px-4 py-1 font-display text-lg font-bold text-leaf shadow-paper">
+        {t('roundShort')} {game.round}
+      </p>
+      <motion.button
+        type="button"
+        data-shuffle
+        aria-label={t('tapToShuffle')}
+        disabled={dealing}
+        onClick={shake}
+        className="relative mt-2 h-72 w-full max-w-xs"
+        animate={taps === 0 && !dealing ? { scale: [1, 1.06, 1] } : { scale: 1 }}
+        transition={taps === 0 && !dealing ? { repeat: Infinity, duration: 1.3 } : { duration: 0.2 }}
+      >
+        {poses.map((pose, i) => (
           <motion.div
             key={i}
             className="absolute left-1/2 top-1/2 h-28 w-20"
             style={{ marginLeft: -40, marginTop: -56 }}
-            initial={{ x: 0, y: 0, rotate: 0 }}
-            animate={{
-              x: [0, (i % 2 ? 1 : -1) * (40 + i * 6), 0, (i - n / 2) * 18],
-              y: [0, -20 + i * 4, 0, Math.abs(i - n / 2) * 6],
-              rotate: [0, (i % 2 ? 1 : -1) * 25, 0, (i - n / 2) * 8],
-            }}
-            transition={{ duration: 1.6, times: [0, 0.35, 0.65, 1], ease: 'easeInOut' }}
+            animate={{ x: pose.x, y: pose.y, rotate: pose.r }}
+            transition={{ type: 'spring', stiffness: 260, damping: 17 }}
           >
             <FoldedFace small />
           </motion.div>
         ))}
-      </div>
-      <p className="mt-6 font-display text-xl text-muted">{t('shuffling')}</p>
-      <p className="font-display text-lg font-bold text-leaf">
-        {t('roundShort')} {game.round}
+      </motion.button>
+      <p className="mt-2 text-center font-display text-2xl font-extrabold">
+        {dealing ? t('dealing') : taps === 0 ? t('tapToShuffle') : t('shuffleMore', { n: TAPS - taps })}
       </p>
+      <div className="mt-3 flex gap-2" aria-hidden>
+        {Array.from({ length: TAPS }, (_, i) => (
+          <motion.span
+            key={i}
+            animate={{ scale: i < taps ? [1, 1.5, 1] : 1 }}
+            className={`h-4 w-4 rounded-full border-2 border-edge ${i < taps ? 'bg-leaf' : 'bg-card'}`}
+          />
+        ))}
+      </div>
+      <Btn variant="ghost" size="md" className="mt-4" disabled={dealing} onClick={deal}>
+        {t('skip')} <ChevronRight size={18} />
+      </Btn>
     </div>
   );
 }
@@ -93,18 +142,20 @@ export function RevealPhase() {
     <Screen
       title={`${t('roundShort')} ${game.round}`}
       right={
-        <IconBtn label={t('mainMenu')} onClick={() => go('menu')}>
-          <Home size={22} />
-        </IconBtn>
+        <>
+          <HelpButton />
+          <IconBtn label={t('mainMenu')} onClick={() => go('menu')}>
+            <Home size={22} />
+          </IconBtn>
+        </>
       }
     >
+      <GameSteps current={0} />
       <div className="mb-4">
-        <div className="flex justify-between text-sm text-muted">
-          <span>{t('viewedCount', { done, total })}</span>
-        </div>
+        <p className="text-sm font-semibold text-muted">{t('viewedCount', { done, total })}</p>
         <div className="mt-1 flex gap-1">
           {game.players.map((p) => (
-            <div key={p.id} className={`h-2 flex-1 rounded-full ${game.viewed.includes(p.id) ? 'bg-leaf' : 'bg-line'}`} />
+            <div key={p.id} className={`h-3 flex-1 rounded-full border-2 border-edge ${game.viewed.includes(p.id) ? 'bg-leaf' : 'bg-card'}`} />
           ))}
         </div>
       </div>
@@ -131,7 +182,14 @@ export function RevealPhase() {
               <Smartphone size={72} strokeWidth={1.5} />
             </motion.div>
             <p className="mt-4 font-display text-xl text-muted">{t('passPhoneTo')}</p>
-            <p className="font-display text-5xl font-extrabold text-leaf">{next.name}</p>
+            <motion.p
+              initial={{ scale: 0.6, rotate: -4 }}
+              animate={{ scale: 1, rotate: 0 }}
+              transition={{ type: 'spring', stiffness: 220, damping: 12 }}
+              className="max-w-full break-words font-display text-5xl font-extrabold text-leaf"
+            >
+              {next.name}
+            </motion.p>
             <p className="mt-3 text-muted">{t('onlyYou')}</p>
             <Btn
               className="mt-8 w-full"
@@ -147,9 +205,17 @@ export function RevealPhase() {
           </motion.div>
         ) : (
           <motion.div key="all" initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} className="flex flex-col items-center pt-6 text-center">
-            <Search size={72} className="text-leaf" strokeWidth={1.5} />
+            <motion.div animate={{ rotate: [0, -12, 12, 0], scale: [1, 1.08, 1] }} transition={{ repeat: Infinity, duration: 1.8 }}>
+              <Search size={80} className="text-leaf" strokeWidth={1.8} />
+            </motion.div>
             <h2 className="mt-3 font-display text-3xl font-bold">{t('everyoneSeen')}</h2>
-            <Btn className="mt-8 w-full" onClick={beginInvestigation}>
+            <Btn
+              className="mt-8 w-full"
+              onClick={() => {
+                sfx.siren();
+                beginInvestigation();
+              }}
+            >
               {t('beginInvestigation')} <ChevronRight />
             </Btn>
           </motion.div>
@@ -176,11 +242,15 @@ export function InvestigationPhase() {
     <Screen
       title={t('investigation')}
       right={
-        <IconBtn label={t('mainMenu')} onClick={() => go('menu')}>
-          <Home size={22} />
-        </IconBtn>
+        <>
+          <HelpButton />
+          <IconBtn label={t('mainMenu')} onClick={() => go('menu')}>
+            <Home size={22} />
+          </IconBtn>
+        </>
       }
     >
+      <GameSteps current={1} />
       <PoliceAnnounce name={policePlayer.name} />
       <p className="mt-2 text-center text-muted">{t('policeAnnounce', { name: policePlayer.name })}</p>
       <SuspectPicker
@@ -195,6 +265,7 @@ export function InvestigationPhase() {
           }, 2200);
         }}
       />
+      <SoundBoard />
       <SuspenseOverlay show={!!suspense} accusedName={suspense ?? undefined} />
     </Screen>
   );
@@ -217,6 +288,7 @@ export function ResultPhase() {
   }));
   return (
     <Screen title={t('roundResult', { n: game.round })} footer={<Btn className="w-full" onClick={showScoreboard}><ListOrdered /> {t('scoreboard')}</Btn>}>
+      <GameSteps current={2} />
       <OutcomeBanner playSound={game.phase === 'result'} correct={o.correct} police={name(o.policeId)} thief={name(o.thiefId)} accused={name(o.accusedId)} />
       <div className="mt-5">
         <RevealGrid rows={rows} />
@@ -255,9 +327,12 @@ export function ScoreboardPhase() {
     <Screen
       title={t('scoreboard')}
       right={
-        <IconBtn label={t('mainMenu')} onClick={() => go('menu')}>
-          <Home size={22} />
-        </IconBtn>
+        <>
+          <HelpButton />
+          <IconBtn label={t('mainMenu')} onClick={() => go('menu')}>
+            <Home size={22} />
+          </IconBtn>
+        </>
       }
       footer={
         finished ? (
@@ -287,12 +362,12 @@ export function ScoreboardPhase() {
         )
       }
     >
-      {finished && <Confetti />}
+      {finished ? <Confetti /> : <GameSteps current={3} />}
       {finished && <WinnerBanner players={game.players} totals={game.totals} />}
       <p className="mb-2 font-display text-muted">
         {game.config.roundsLimit > 0 ? t('roundsOf', { n: game.rounds.length, total: game.config.roundsLimit }) : t('roundsPlayed', { n: game.rounds.length })}
       </p>
-      <ScoreTable players={game.players} totals={game.totals} lastRound={last?.scores} />
+      <ScoreTable players={game.players} totals={game.totals} lastRound={last?.scores} quiet={finished} />
 
       {game.rounds.length > 0 && (
         <div className="mt-4">

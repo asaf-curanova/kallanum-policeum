@@ -14,7 +14,7 @@ import {
 import { useEffect, useState } from 'react';
 import { FoldedFace } from '../components/Chit';
 import { RoleArt } from '../components/RoleArt';
-import { Btn, Panel, Screen } from '../components/ui';
+import { Btn, Modal, Panel, RulesList, Screen, SoundToggle } from '../components/ui';
 import { roomCodeFromLocation } from '../online/joinLink';
 import { isOnlineConfigured } from '../online/supabase';
 import { sfx } from '../lib/sound';
@@ -48,7 +48,7 @@ export function Splash() {
             animate={{ x: `${-50 + (i - 1) * 70}%`, rotate: (i - 1) * 12, y: i === 1 ? -6 : 6, opacity: 1 }}
             transition={{ delay: 0.15 + i * 0.12, type: 'spring', stiffness: 120, damping: 14 }}
           >
-            <div className="paper-tex flex h-full w-full items-center justify-center rounded-2xl border border-line bg-card shadow-lift">
+            <div className="flex h-full w-full items-center justify-center rounded-2xl border-pop border-edge bg-card shadow-lift">
               <RoleArt icon={icon} kind={icon === 'shield' ? 'police' : icon === 'mask' ? 'thief' : 'normal'} size={78} />
             </div>
           </motion.div>
@@ -87,18 +87,62 @@ export function MainMenu() {
   }, []);
 
   const canResume = game && game.phase !== 'finished';
+  const seenIntro = useStore((s) => s.settings.seenIntro);
+  const update = useStore((s) => s.updateSettings);
 
   return (
     <Screen>
-      <div className="safe-top flex flex-col items-center pt-6 text-center">
+      <div className="safe-top flex justify-end">
+        <SoundToggle />
+      </div>
+      <div className="flex flex-col items-center text-center">
         <div className="flex -space-x-3">
-          <RoleArt icon="crown" kind="normal" size={58} />
-          <RoleArt icon="shield" kind="police" size={58} />
-          <RoleArt icon="mask" kind="thief" size={58} />
+          {(
+            [
+              ['crown', 'normal'],
+              ['shield', 'police'],
+              ['mask', 'thief'],
+            ] as const
+          ).map(([icon, kind], i) => (
+            <motion.button
+              key={icon}
+              type="button"
+              aria-hidden
+              tabIndex={-1}
+              // The mascots bob, and each plays its tune when poked.
+              animate={{ y: [0, -7, 0] }}
+              transition={{ repeat: Infinity, duration: 1.8, delay: i * 0.25, ease: 'easeInOut' }}
+              whileTap={{ scale: 0.85, rotate: i === 1 ? 0 : (i - 1) * 14 }}
+              onClick={() => sfx.role(kind, icon)}
+            >
+              <RoleArt icon={icon} kind={kind} size={i === 1 ? 76 : 64} />
+            </motion.button>
+          ))}
         </div>
         <h1 className="mt-3 font-display text-4xl font-extrabold leading-tight text-leaf">{t('appName')}</h1>
-        <p className="font-display text-lg font-semibold text-maroon">{t('appNameAlt')}</p>
+        <p className="font-display text-lg font-bold text-maroon">{t('appNameAlt')}</p>
       </div>
+
+      <Modal open={!seenIntro} onClose={() => update({ seenIntro: true })}>
+        <h2 className="font-display text-3xl font-extrabold text-leaf">{t('welcome')}</h2>
+        <ul className="mt-3 space-y-3">
+          {(
+            [
+              ['user', 'normal', 'intro1'],
+              ['shield', 'police', 'intro2'],
+              ['mask', 'thief', 'intro3'],
+            ] as const
+          ).map(([icon, kind, key], i) => (
+            <motion.li key={key} className="flex items-center gap-3" initial={{ opacity: 0, x: -16 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.15 + i * 0.15 }}>
+              <RoleArt icon={icon} kind={kind} size={48} />
+              <p className="text-[17px] leading-snug">{t(key)}</p>
+            </motion.li>
+          ))}
+        </ul>
+        <Btn className="mt-5 w-full" onClick={() => update({ seenIntro: true })}>
+          {t('gotIt')}
+        </Btn>
+      </Modal>
 
       <div className="mt-8 space-y-3">
         {canResume && (
@@ -165,7 +209,7 @@ export function ModeSelect() {
             className="block w-full text-left"
           >
             <Panel className="flex items-center gap-4 !p-5">
-              <div className={`flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl ${m.key === 'one' ? 'bg-leaf/10 text-leaf' : 'bg-maroon/10 text-maroon'}`}>
+              <div className={`flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl border-pop border-edge ${m.key === 'one' ? 'bg-leaf text-leafink' : 'bg-maroon text-maroonink'}`}>
                 <m.icon size={34} />
               </div>
               <div className="min-w-0">
@@ -188,22 +232,14 @@ export function ModeSelect() {
 export function Rules() {
   const { t } = useT();
   const go = useStore((s) => s.go);
-  const keys = ['rules1', 'rules2', 'rules3', 'rules4', 'rules5', 'rules6'] as const;
   return (
     <Screen title={t('rulesTitle')} onBack={() => go('menu')}>
-      <div className="mx-auto mb-4 h-40 w-32">
+      <div className="mx-auto mb-5 h-40 w-32 -rotate-3">
         <FoldedFace />
       </div>
-      <ol className="space-y-3">
-        {keys.map((k, i) => (
-          <li key={k}>
-            <Panel className="flex gap-3">
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-leaf font-display font-bold text-leafink">{i + 1}</span>
-              <p className="text-[17px] leading-snug">{t(k)}</p>
-            </Panel>
-          </li>
-        ))}
-      </ol>
+      <Panel className="text-[17px]">
+        <RulesList />
+      </Panel>
     </Screen>
   );
 }

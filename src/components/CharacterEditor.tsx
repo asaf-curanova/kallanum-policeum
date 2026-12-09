@@ -116,7 +116,7 @@ export function CharacterEditor({
                                 aria-label={k}
                                 onClick={() => update(c.id, { icon: k })}
                                 className={`flex h-11 items-center justify-center rounded-xl border ${
-                                  c.icon === k ? 'border-leaf bg-leaf/10 text-leaf' : 'border-line text-muted'
+                                  c.icon === k ? 'border-edge bg-leaf text-leafink' : 'border-line text-muted'
                                 }`}
                               >
                                 <I size={20} />

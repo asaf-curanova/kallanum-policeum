@@ -1,10 +1,11 @@
 import { AnimatePresence, motion } from 'framer-motion';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { OnlineFlow } from './online/OnlineFlow';
 import { InvestigationPhase, ResultPhase, RevealPhase, ScoreboardPhase, Shuffle } from './screens/GameScreens';
 import { HistoryScreen, SettingsScreen, StatsScreen } from './screens/InfoScreens';
 import { MainMenu, ModeSelect, Rules, Splash } from './screens/MenuScreens';
 import { CharacterSetup, PlayerSetup } from './screens/SetupScreens';
+import { sfx } from './lib/sound';
 import { useStore, type Screen } from './store/store';
 
 const SCREENS: Record<Screen, () => JSX.Element | null> = {
@@ -36,16 +37,23 @@ export default function App() {
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', `rgb(${bg})`);
   }, [theme, lang]);
 
+  // A soft swish whenever the screen changes (not on first load).
+  const prev = useRef(screen);
+  useEffect(() => {
+    if (prev.current !== screen) sfx.nav();
+    prev.current = screen;
+  }, [screen]);
+
   const View = SCREENS[screen] ?? MainMenu;
   return (
     <AnimatePresence mode="wait">
       <motion.div
         key={screen}
         className="h-full"
-        initial={{ opacity: 0, y: 12 }}
-        animate={{ opacity: 1, y: 0 }}
+        initial={{ opacity: 0, y: 16, scale: 0.98 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
         exit={{ opacity: 0, y: -12 }}
-        transition={{ duration: 0.2 }}
+        transition={{ duration: 0.18 }}
       >
         <View />
       </motion.div>

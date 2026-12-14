@@ -4,7 +4,7 @@ const config: CapacitorConfig = {
   appId: 'com.kallanumpoliceum.game',
   appName: 'Kallanum Policeum',
   webDir: 'dist',
-  android: { backgroundColor: '#f6efe0' },
+  android: { backgroundColor: '#ffde70' },
 };
 
 export default config;

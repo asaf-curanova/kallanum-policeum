@@ -48,7 +48,7 @@ export function PoliceAnnounce({ name }: { name: string }) {
   );
 }
 
-const BOARD: { key: MsgKey; emoji: string; play: SfxName }[] = [
+export const BOARD: { key: MsgKey; emoji: string; play: SfxName }[] = [
   { key: 'sbSiren', emoji: '🚨', play: 'siren' },
   { key: 'sbLaugh', emoji: '😈', play: 'laugh' },
   { key: 'sbDrum', emoji: '🥁', play: 'drum' },
@@ -56,13 +56,16 @@ const BOARD: { key: MsgKey; emoji: string; play: SfxName }[] = [
   { key: 'sbWhistle', emoji: '📣', play: 'whistle' },
 ];
 
-/** Buttons anyone can mash while the Police is thinking. */
-export function SoundBoard() {
+/**
+ * Buttons anyone can mash while the Police is thinking. With `onPlay` the caller plays
+ * the sound itself (online rooms send it to every phone); otherwise it plays here.
+ */
+export function SoundBoard({ title, onPlay }: { title?: string; onPlay?: (name: SfxName) => void }) {
   const { t } = useT();
   const vibration = useStore((s) => s.settings.vibration);
   return (
     <div className="mt-4">
-      <p className="mb-1 text-center font-display text-sm font-semibold text-muted">{t('soundboard')}</p>
+      <p className="mb-1 text-center font-display text-sm font-semibold text-muted">{title ?? t('soundboard')}</p>
       <div className="grid grid-cols-5 gap-2">
         {BOARD.map((b) => (
           <motion.button
@@ -70,6 +73,7 @@ export function SoundBoard() {
             type="button"
             whileTap={{ scale: 0.85, rotate: -8 }}
             onClick={() => {
+              if (onPlay) return onPlay(b.play);
               (sfx[b.play] as () => void)();
               vibrate(20, vibration);
             }}

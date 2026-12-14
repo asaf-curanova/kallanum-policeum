@@ -6,11 +6,11 @@ import { join } from 'node:path';
 
 const RES = 'android/app/src/main/res';
 const full = readFileSync('public/favicon.svg');
-// Foreground for adaptive icons: the chit only, inside the 66% safe zone, transparent background.
+// Foreground for adaptive icons: the chit only, kept inside the 66% safe zone, transparent background.
 const chit = full
   .toString()
-  .replace(/<rect[^>]*fill="#1f4d3a"\/>/, '')
-  .replace('<g transform="rotate(-8 256 256)">', '<g transform="translate(256 256) scale(0.62) translate(-256 -256) rotate(-8 256 256)">');
+  .replace(/<g id="bg"[\s\S]*?<\/g>/, '')
+  .replace('<g id="chit" transform="rotate(-8 256 256)">', '<g id="chit" transform="translate(256 256) scale(0.78) translate(-256 -256) rotate(-8 256 256)">');
 const fg = Buffer.from(chit);
 
 const dens = { mdpi: 1, hdpi: 1.5, xhdpi: 2, xxhdpi: 3, xxxhdpi: 4 };
@@ -26,10 +26,10 @@ for (const [d, k] of Object.entries(dens)) {
 
 writeFileSync(
   join(RES, 'values/ic_launcher_background.xml'),
-  '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">#1F4D3A</color>\n</resources>\n',
+  '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">#FFDE70</color>\n</resources>\n',
 );
 
-// Splash screens: cream paper with the logo centred.
+// Splash screens: sunny yellow with the logo centred.
 const splashDirs = readdirSync(RES).filter((d) => d.startsWith('drawable'));
 for (const d of splashDirs) {
   const file = join(RES, d, 'splash.png');
@@ -42,7 +42,7 @@ for (const d of splashDirs) {
   const { width, height } = meta;
   const logo = Math.round(Math.min(width, height) * 0.35);
   const icon = await sharp(full, { density: 400 }).resize(logo, logo).png().toBuffer();
-  await sharp({ create: { width, height, channels: 4, background: '#f6efe0' } })
+  await sharp({ create: { width, height, channels: 4, background: '#FFDE70' } })
     .composite([{ input: icon, gravity: 'center' }])
     .png()
     .toFile(file + '.tmp');

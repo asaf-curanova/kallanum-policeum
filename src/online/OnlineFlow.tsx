@@ -24,7 +24,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { CharacterEditor } from '../components/CharacterEditor';
 import { QrScanner } from '../components/QrScanner';
 import { Confetti } from '../components/Confetti';
-import { OutcomeBanner, PoliceAnnounce, RevealGrid, SoundBoard, SuspectPicker, SuspenseOverlay } from '../components/RoundViews';
+import { OutcomeBanner, PoliceAnnounce, RevealGrid, SuspectPicker, SuspenseOverlay } from '../components/RoundViews';
 import { ScoreTable, WinnerBanner } from '../components/ScoreTable';
 import { SecretReveal } from '../components/SecretReveal';
 import { Btn, Confirm, GameSteps, HelpButton, IconBtn, Panel, Screen, TextInput, Toast } from '../components/ui';
@@ -37,7 +37,8 @@ import { useStore } from '../store/store';
 import QRCode from 'qrcode';
 import { joinUrl, parseRoomCode, roomCodeFromLocation } from './joinLink';
 import { api, isOnlineConfigured, RpcError, type RoleRow } from './supabase';
-import { useRoom, type RoomSnapshot } from './useRoom';
+import { PartyPanel, useVoice, VoiceBar } from './RoomSocial';
+import { useRoom, type RoomBus, type RoomSnapshot } from './useRoom';
 
 const ROOM_KEY = 'kp-online-room';
 
@@ -186,7 +187,7 @@ function Entry({ onEnter }: { onEnter: (id: string) => void }) {
 function RoomView({ roomId, onExit }: { roomId: string; onExit: () => void }) {
   const { t } = useT();
   const go = useStore((s) => s.go);
-  const { state, online, refetch } = useRoom(roomId);
+  const { state, online, inVoice, bus, refetch } = useRoom(roomId);
 
   useEffect(() => {
     if (state.kind === 'gone') onExit();
@@ -215,10 +216,24 @@ function RoomView({ roomId, onExit }: { roomId: string; onExit: () => void }) {
         </Panel>
       </Screen>
     );
-  return <Room snap={state.snap} online={online} onExit={onExit} refetch={refetch} />;
+  return <Room snap={state.snap} online={online} inVoice={inVoice} bus={bus} onExit={onExit} refetch={refetch} />;
 }
 
-function Room({ snap, online, onExit, refetch }: { snap: RoomSnapshot; online: Set<string>; onExit: () => void; refetch: () => void }) {
+function Room({
+  snap,
+  online,
+  inVoice,
+  bus,
+  onExit,
+  refetch,
+}: {
+  snap: RoomSnapshot;
+  online: Set<string>;
+  inVoice: Set<string>;
+  bus: RoomBus;
+  onExit: () => void;
+  refetch: () => void;
+}) {
   const { t } = useT();
   const go = useStore((s) => s.go);
   const err = useErr();
@@ -226,6 +241,8 @@ function Room({ snap, online, onExit, refetch }: { snap: RoomSnapshot; online: S
   const { room, players, userId } = snap;
   const me = players.find((p) => p.user_id === userId)!;
   const isHost = room.host_user_id === userId;
+  const names = useMemo(() => Object.fromEntries(players.map((p) => [p.user_id, p.name])), [players]);
+  const voice = useVoice(bus, userId, online, inVoice);
 
   // Suspense drum-roll for everyone when the result comes in.
   const prevStatus = useRef(room.status);
@@ -301,10 +318,12 @@ function Room({ snap, online, onExit, refetch }: { snap: RoomSnapshot; online: S
         {me.name}
         {isHost ? ` · ${t('host')}` : ''}
       </p>
+      <VoiceBar voice={voice} myId={userId} names={names} inVoice={inVoice} />
       {room.status !== 'lobby' && room.status !== 'finished' && (
         <GameSteps current={room.status === 'revealing' ? 0 : room.status === 'investigating' ? 1 : 3} />
       )}
       {body}
+      <PartyPanel bus={bus} myId={userId} names={names} />
       <SuspenseOverlay show={suspense} />
       <Confirm open={confirmLeave} danger title={t('leaveRoom')} body={t('leaveConfirm')} onCancel={() => setConfirmLeave(false)} onConfirm={leave} />
       <Toast message={err.msg} />
@@ -569,7 +588,6 @@ function OnlineInvestigation({ snap, isHost, act }: { snap: RoomSnapshot; isHost
           )}
         </div>
       )}
-      <SoundBoard />
       {isHost && (
         <Btn variant="ghost" size="md" className="mt-4 w-full text-maroon" onClick={() => setConfirmCancel(true)}>
           <Ban size={18} /> {t('cancelRound')}
